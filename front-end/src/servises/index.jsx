@@ -1,6 +1,30 @@
 import axios from "axios";
+import { getToken, clearToken, notifyAuthExpired } from "./tokenStorage";
 
-export default axios.create({
-    // Mudar para a que estiver no back end
+const Api = axios.create({
     baseURL: `http://localhost:8443/`
 });
+
+Api.interceptors.request.use((config) => {
+    const token = getToken();
+    if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+});
+
+Api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        const eLogin = error.config?.url?.includes("/api/users/login");
+
+        if (error.response?.status === 401 && !eLogin && getToken()) {
+            clearToken();
+            notifyAuthExpired();
+        }
+
+        return Promise.reject(error);
+    }
+);
+
+export default Api;

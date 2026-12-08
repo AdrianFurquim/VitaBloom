@@ -7,13 +7,13 @@ import CartHook from "./hooks/cart";
 const Context = createContext();
 
 function AuthProvider({ children }) {
-    // Lista de váriaveis
     const {
         userInfos, 
         setUserInfos, 
         loading, 
         setLoading,
-        handleLogin
+        handleLogin,
+        handleLogout,
     } = useAuth();
 
     const {
@@ -43,6 +43,7 @@ function AuthProvider({ children }) {
                 loading, 
                 setLoading,
                 handleLogin,
+                handleLogout,
                 userLogin, 
                 setUserLogin,
                 productList, 
