@@ -18,6 +18,7 @@ Bem-vindo ao repositório do site Vita Bloom! Abaixo estão detalhes sobre a est
 - **Java**
 - **Spring Boot**
 - **Spring Security**
+- **Token JWT**
 - **CRUD**
 - **MVC (Model, View, Controller)**
 - **Maven**
