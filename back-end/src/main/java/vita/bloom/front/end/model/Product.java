@@ -70,6 +70,7 @@ public class Product {
 
     @JsonIgnore
     @Lob
+    @Column(name = "image", columnDefinition = "LONGBLOB")
     private byte[] image;
 
     @JsonIgnore
@@ -87,15 +88,6 @@ public class Product {
     public Product() {
     }
 
-    /**
-     * @param productName      
-     * @param description      
-     * @param value            
-     * @param category         
-     * @param stock            
-     * @param image            
-     * @param imageContentType
-     */
     public Product(String productName, String description, BigDecimal value,
             String category, Integer stock, byte[] image, String imageContentType) {
         setProductName(productName);

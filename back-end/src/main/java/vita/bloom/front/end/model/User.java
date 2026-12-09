@@ -3,6 +3,7 @@ package vita.bloom.front.end.model;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -10,6 +11,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -71,6 +74,12 @@ public class User {
     @Column(nullable = false, length = 100)
     private String password;
 
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Enumerated(EnumType.STRING)
+    @ColumnDefault("'CUSTOMER'")
+    @Column(nullable = false, length = 20)
+    private Role role = Role.CUSTOMER;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -82,15 +91,6 @@ public class User {
     public User() {
     }
 
-    /**
-     * @param username 
-     * @param email    
-     * @param cpf      
-     * @param local    
-     * @param country  
-     * @param cep      
-     * @param password 
-     */
     public User(String username, String email, String cpf, String local,
             String country, String cep, String password) {
         setUsername(username);
@@ -171,6 +171,14 @@ public class User {
         this.password = password;
     }
 
+    public Role getRole() {
+        return role;
+    }
+
+    public void setRole(Role role) {
+        this.role = role;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
@@ -197,6 +205,6 @@ public class User {
 
     @Override
     public String toString() {
-        return "User{id='" + id + "', username='" + username + "', email='" + email + "'}";
+        return "User{id='" + id + "', username='" + username + "', email='" + email + "', role=" + role + "}";
     }
 }

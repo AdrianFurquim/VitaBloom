@@ -12,7 +12,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
@@ -25,7 +24,6 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import vita.bloom.front.end.security.service.AdminDetailsService;
 
 @Configuration
 @EnableWebSecurity
@@ -42,7 +40,6 @@ public class WebSecurityConfig {
             .csrf(csrf -> csrf.disable())
             .cors(Customizer.withDefaults())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .httpBasic(Customizer.withDefaults())
             .oauth2ResourceServer(oauth -> oauth
                     .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                     .authenticationEntryPoint(WebSecurityConfig::jsonUnauthorized))
@@ -60,7 +57,6 @@ public class WebSecurityConfig {
                         "/api/products/offers",
                         "/api/products/{id}",
                         "/api/products/{id}/image").permitAll()
-
                 .requestMatchers(HttpMethod.POST, "/api/products").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/products/{id}").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/products/{id}").hasRole("ADMIN")
@@ -74,12 +70,8 @@ public class WebSecurityConfig {
                 .requestMatchers(HttpMethod.PUT, "/api/users/{id}")
                         .access(new WebExpressionAuthorizationManager(DONO_OU_ADMIN_POR_ID))
 
-
                 .requestMatchers("/api/carts/{userId}/**")
                         .access(new WebExpressionAuthorizationManager(DONO_OU_ADMIN_POR_USER_ID))
-
-                .requestMatchers(HttpMethod.POST, "/admin/criar").permitAll()
-                .requestMatchers(HttpMethod.GET, "/admin/listar").hasRole("ADMIN")
 
                 .anyRequest().denyAll()
             );
@@ -122,11 +114,6 @@ public class WebSecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
-    }
-
-    @Bean
-    public UserDetailsService userDetailsService() {
-        return new AdminDetailsService();
     }
 
     @Bean

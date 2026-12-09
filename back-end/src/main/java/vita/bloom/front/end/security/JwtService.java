@@ -12,6 +12,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
+import vita.bloom.front.end.model.Role;
 import vita.bloom.front.end.model.User;
 
 @Service
@@ -35,7 +36,7 @@ public class JwtService {
                 .expiresAt(now.plus(expirationMinutes, ChronoUnit.MINUTES))
                 .subject(user.getId())
                 .claim("email", user.getEmail())
-                .claim("roles", List.of("CUSTOMER"))
+                .claim("roles", List.of((user.getRole() != null ? user.getRole() : Role.CUSTOMER).name()))
                 .build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();

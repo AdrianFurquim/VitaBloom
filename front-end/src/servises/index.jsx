@@ -7,7 +7,7 @@ const Api = axios.create({
 
 Api.interceptors.request.use((config) => {
     const token = getToken();
-    if (token) {
+    if (token && !config.headers.Authorization) {
         config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
@@ -17,8 +17,9 @@ Api.interceptors.response.use(
     (response) => response,
     (error) => {
         const eLogin = error.config?.url?.includes("/api/users/login");
+        const eBasic = String(error.config?.headers?.Authorization || "").startsWith("Basic");
 
-        if (error.response?.status === 401 && !eLogin && getToken()) {
+        if (error.response?.status === 401 && !eLogin && !eBasic && getToken()) {
             clearToken();
             notifyAuthExpired();
         }

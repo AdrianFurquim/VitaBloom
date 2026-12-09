@@ -6,6 +6,7 @@ import UsuarioLogin from "../pages/userLogin/UsuarioLogin";
 import CadastroUsuario from "../pages/userCad/CadastroUsuario";
 import Profile from "../pages/user/Profile";
 import Main from "../pages/main";
+import ProductRegister from "../pages/product/ProductRegister";
 
 export default function RoutesComp() {
 
@@ -18,6 +19,7 @@ export default function RoutesComp() {
                 <Route path="/usuario/login" element={<UsuarioLogin />} />
                 <Route path="/usuario/cadastro" element={<CadastroUsuario />} />
                 <Route path="/usuario/perfil" element={<Profile />} />
+                <Route path="/admin/produto/cadastro" element={<ProductRegister />} />
             </Route>
         </Routes>
     )
