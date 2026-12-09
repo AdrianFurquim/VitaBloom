@@ -1,101 +1,77 @@
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Search } from "lucide-react";
 
-import { useContext, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-
+import Api from "../../servises";
 import { Context } from "../../context";
-import { getProducts, addProductInCart } from "../../servises/product/product";
-
 import carrinho from "../../assets/img/carrinho-de-compras.png";
 
-import cremeUvaDivno from "../../assets/img/produto_uva_1.png";
-import essenciaUvaCelestial from "../../assets/img/produto_uva_2.png";
-import abacaxiOlimpus from "../../assets/img/produto_abacaxi_2.png";
-import avocadoGlow from "../../assets/img/produto_abacate_1.png";
-import pineappleDeling from "../../assets/img/produto_abacaxi_1.png";
-import bananaBliss from "../../assets/img/produto_banana_1.png";
-import citrusBurst from "../../assets/img/produto_laranja_1.png";
-import orangeRadiano from "../../assets/img/produto_laranja_2.png";
-import sunriseCitrus from "../../assets/img/produto_laranja_4.png";
-import greenAplleRevive from "../../assets/img/produto_maca_1.png";
-import strawberryKiss from "../../assets/img/produto_morango_1.png";
-import berryFreshness from "../../assets/img/produto_morango_5.png";
+const baseUrl = (Api.defaults.baseURL || "").replace(/\/$/, "");
 
-// Imagens associadas aos IDs dos produtos
-const imagensProdutos = {
-    1: cremeUvaDivno,
-    2: essenciaUvaCelestial,
-    3: abacaxiOlimpus,
-    4: avocadoGlow,
-    5: pineappleDeling,
-    6: bananaBliss,
-    7: citrusBurst,
-    8: orangeRadiano,
-    9: sunriseCitrus,
-    10: greenAplleRevive,
-    11: strawberryKiss,
-    12: berryFreshness,
-};
+const urlImagem = (produto) =>
+    produto.image_url ? `${baseUrl}${produto.image_url}` : null;
 
-// Produtos que possuem ofertas especiais
-const produtosEmOferta = [1, 7, 12];
-
-// Formatação de valores em reais
-const formatarPreco = (valor) => {
-    return Number(valor).toLocaleString("pt-BR", {
+const formatarPreco = (valor) =>
+    Number(valor).toLocaleString("pt-BR", {
         style: "currency",
         currency: "BRL",
     });
-};
 
-// ============================================================
-// CARD DE PRODUTO
-// ============================================================
-
-function Produto({
-    imagem,
-    nome,
-    valor,
-    descricao,
-    idProduto,
-    idUsuario,
-}) {
+function Produto({ produto }) {
     const { userInfos } = useContext(Context);
-
     const navigate = useNavigate();
+    const location = useLocation();
 
     const [adicionado, setAdicionado] = useState(false);
-    const timerRef = useRef(null);
+    const [enviando, setEnviando] = useState(false);
+    const [mensagemErro, setMensagemErro] = useState("");
+    const [imagemQuebrada, setImagemQuebrada] = useState(false);
+    const timerSucessoRef = useRef(null);
+    const timerErroRef = useRef(null);
 
-    const emOferta = produtosEmOferta.includes(Number(idProduto));
+    const imagem = urlImagem(produto);
+    const esgotado = produto.stock <= 0;
+    const poucasUnidades = produto.stock > 0 && produto.stock <= 5;
+    const emOferta = produto.on_offer && produto.offer_value != null;
 
-    // Limpa o temporizador ao desmontar o componente
     useEffect(() => {
-        return () => clearTimeout(timerRef.current);
+        return () => {
+            clearTimeout(timerSucessoRef.current);
+            clearTimeout(timerErroRef.current);
+        };
     }, []);
 
-    // Adiciona produto ao carrinho
     const handleAdicionarCarrinho = async () => {
         if (!userInfos) {
-            navigate("/usuario/login");
+            navigate("/usuario/login", { state: { from: location } });
             return;
         }
 
+        if (esgotado || enviando) {
+            return;
+        }
+
+        setEnviando(true);
+        setMensagemErro("");
+
         try {
-            await addProductInCart(
-                idUsuario?.idUsuario ?? userInfos.idUsuario,
-                idProduto
-            );
+            await Api.post(`/api/carts/${userInfos.id}/items`, {
+                product_id: produto.id,
+                quantity: 1,
+            });
 
             setAdicionado(true);
-
-            clearTimeout(timerRef.current);
-
-            timerRef.current = setTimeout(() => {
-                setAdicionado(false);
-            }, 2000);
-
+            clearTimeout(timerSucessoRef.current);
+            timerSucessoRef.current = setTimeout(() => setAdicionado(false), 2000);
         } catch (error) {
-            console.error("Erro ao adicionar produto ao carrinho:", error);
+            setMensagemErro(
+                error.response?.data?.message ||
+                    "Não foi possível adicionar ao carrinho."
+            );
+            clearTimeout(timerErroRef.current);
+            timerErroRef.current = setTimeout(() => setMensagemErro(""), 4000);
+        } finally {
+            setEnviando(false);
         }
     };
 
@@ -107,104 +83,111 @@ function Produto({
                     : "border-[#eee5d8] hover:border-[#e2c69e]"
             }`}
         >
-            {/* IMAGEM DO PRODUTO */}
             <div className="relative flex h-[260px] w-full items-center justify-center overflow-hidden bg-[#faf7f1] p-5 sm:h-[280px]">
+                {imagem && !imagemQuebrada ? (
+                    <img
+                        src={imagem}
+                        alt={produto.product_name}
+                        loading="lazy"
+                        onError={() => setImagemQuebrada(true)}
+                        className={`h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-110 ${
+                            esgotado ? "opacity-50 grayscale" : ""
+                        }`}
+                    />
+                ) : (
+                    <span className="text-6xl text-[#d9bd92]">✿</span>
+                )}
 
-                <img
-                    src={imagem}
-                    alt={nome}
-                    className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-110"
-                />
-
-                {/* ETIQUETA DE OFERTA */}
-                {emOferta && (
+                {emOferta && !esgotado && (
                     <span className="absolute left-4 top-4 rounded-full bg-[#b95b45] px-4 py-1.5 text-xs font-bold tracking-wide text-white shadow-sm">
                         OFERTA
                     </span>
                 )}
 
-                {/* BOTÃO DO CARRINHO */}
+                {esgotado && (
+                    <span className="absolute left-4 top-4 rounded-full bg-[#6f6258] px-4 py-1.5 text-xs font-bold tracking-wide text-white shadow-sm">
+                        ESGOTADO
+                    </span>
+                )}
+
+                {poucasUnidades && (
+                    <span className="absolute bottom-4 left-4 rounded-full bg-[#fff1d6] px-3 py-1 text-xs font-semibold text-[#9a6a1f] shadow-sm">
+                        Últimas {produto.stock} unidades
+                    </span>
+                )}
+
                 <button
                     type="button"
                     onClick={handleAdicionarCarrinho}
-                    aria-label={`Adicionar ${nome} ao carrinho`}
-                    title="Adicionar ao carrinho"
-                    className={`absolute right-4 top-4 flex h-12 w-12 items-center justify-center rounded-full shadow-md transition-all duration-300 hover:scale-110 active:scale-95 ${
+                    disabled={esgotado || enviando}
+                    aria-label={`Adicionar ${produto.product_name} ao carrinho`}
+                    title={esgotado ? "Produto esgotado" : "Adicionar ao carrinho"}
+                    className={`absolute right-4 top-4 flex h-12 w-12 items-center justify-center rounded-full shadow-md transition-all duration-300 hover:scale-110 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100 ${
                         adicionado
                             ? "bg-[#83b86d]"
                             : "bg-[#f5d7a9] hover:bg-[#eec181]"
                     }`}
                 >
                     {adicionado ? (
-                        <span className="text-xl font-bold text-white">
-                            ✓
-                        </span>
+                        <span className="text-xl font-bold text-white">✓</span>
                     ) : (
-                        <img
-                            src={carrinho}
-                            alt=""
-                            className="h-6 w-6 object-contain"
-                        />
+                        <img src={carrinho} alt="" className="h-6 w-6 object-contain" />
                     )}
                 </button>
             </div>
 
-            {/* INFORMAÇÕES */}
             <div className="flex flex-1 flex-col p-5">
+                {produto.category && (
+                    <span className="text-[11px] font-bold uppercase tracking-[2px] text-[#b99a70]">
+                        {produto.category}
+                    </span>
+                )}
 
-                {/* NOME */}
-                <h2 className="min-h-[52px] text-lg font-semibold leading-snug text-[#49382d]">
-                    {nome}
+                <h2 className="mt-1 min-h-[52px] text-lg font-semibold leading-snug text-[#49382d]">
+                    {produto.product_name}
                 </h2>
 
-                {/* PREÇO */}
                 <div className="mt-3 min-h-[65px]">
-
                     {emOferta ? (
                         <div className="flex flex-col gap-1">
                             <span className="text-sm text-[#9b8c7e]">
                                 De:{" "}
                                 <span className="text-[#bd6255] line-through">
-                                    {formatarPreco(Number(valor) + 100)}
+                                    {formatarPreco(produto.value)}
                                 </span>
                             </span>
 
                             <span className="text-xl font-bold text-[#b98745]">
-                                Por: {formatarPreco(valor)}
+                                Por: {formatarPreco(produto.final_value)}
                             </span>
                         </div>
                     ) : (
                         <span className="text-xl font-bold text-[#b98745]">
-                            {formatarPreco(valor)}
+                            {formatarPreco(produto.value)}
                         </span>
                     )}
                 </div>
 
-                {/* DESCRIÇÃO */}
                 <p
-                    className="mt-3 min-h-[66px] text-sm leading-6 text-[#857568]"
-                    style={{
-                        display: "-webkit-box",
-                        WebkitBoxOrient: "vertical",
-                        WebkitLineClamp: 3,
-                        overflow: "hidden",
-                    }}
-                    title={descricao}
+                    className="mt-3 line-clamp-3 min-h-[66px] text-sm leading-6 text-[#857568]"
+                    title={produto.description}
                 >
-                    {descricao}
+                    {produto.description}
                 </p>
 
-                {/* BOTÃO */}
                 <button
                     type="button"
                     onClick={handleAdicionarCarrinho}
-                    className={`mt-auto flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-300 ${
+                    disabled={esgotado || enviando}
+                    className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-60 ${
                         adicionado
                             ? "bg-[#83b86d] text-white"
-                            : "bg-[#f5e5cd] text-[#76552e] hover:bg-[#e9d0a9]"
+                            : "bg-[#f5e5cd] text-[#76552e] hover:bg-[#e9d0a9] disabled:hover:bg-[#f5e5cd]"
                     }`}
                 >
-                    {adicionado ? (
+                    {esgotado ? (
+                        "Produto esgotado"
+                    ) : adicionado ? (
                         <>
                             <span>✓</span>
                             Adicionado ao carrinho
@@ -212,45 +195,111 @@ function Produto({
                     ) : (
                         <>
                             <span>+</span>
-                            Adicionar ao carrinho
+                            {enviando ? "Adicionando..." : "Adicionar ao carrinho"}
                         </>
                     )}
                 </button>
+
+                {mensagemErro && (
+                    <p role="alert" className="mt-3 text-center text-xs text-red-600">
+                        {mensagemErro}
+                    </p>
+                )}
             </div>
         </article>
     );
 }
 
-// ============================================================
-// CATÁLOGO
-// ============================================================
+function ProdutoCarregando() {
+    return (
+        <div className="animate-pulse overflow-hidden rounded-2xl border border-[#eee5d8] bg-white">
+            <div className="h-[260px] bg-[#f3ece0] sm:h-[280px]" />
+            <div className="space-y-3 p-5">
+                <div className="h-3 w-1/3 rounded bg-[#f3ece0]" />
+                <div className="h-5 w-3/4 rounded bg-[#f3ece0]" />
+                <div className="h-6 w-1/2 rounded bg-[#f3ece0]" />
+                <div className="h-12 rounded-xl bg-[#f3ece0]" />
+            </div>
+        </div>
+    );
+}
 
-export default function Catalogo({ idUsuario }) {
-    const {
-        productList,
-        setProductList,
-        userInfos,
-    } = useContext(Context);
+export default function Catalogo() {
+    const { productList, setProductList } = useContext(Context);
 
-    // Busca os produtos do banco de dados
-    useEffect(() => {
-        getProducts(setProductList);
+    const [carregando, setCarregando] = useState(true);
+    const [erro, setErro] = useState(false);
+    const [busca, setBusca] = useState("");
+    const [filtro, setFiltro] = useState("todos");
+
+    const carregar = useCallback(async () => {
+        setCarregando(true);
+        setErro(false);
+
+        try {
+            const { data } = await Api.get("/api/products");
+            setProductList(data);
+        } catch {
+            setErro(true);
+        } finally {
+            setCarregando(false);
+        }
     }, [setProductList]);
 
-    const produtos = productList || [];
+    useEffect(() => {
+        carregar();
+    }, [carregar]);
+
+    const produtos = Array.isArray(productList) ? productList : [];
+
+    const categorias = useMemo(
+        () =>
+            [...new Set(produtos.map((p) => p.category).filter(Boolean))].sort((a, b) =>
+                a.localeCompare(b, "pt-BR")
+            ),
+        [produtos]
+    );
+
+    const filtrados = useMemo(() => {
+        const termo = busca.trim().toLowerCase();
+
+        return produtos.filter((p) => {
+            if (filtro === "ofertas" && !p.on_offer) return false;
+            if (filtro !== "todos" && filtro !== "ofertas" && p.category !== filtro) return false;
+            if (termo && !`${p.product_name} ${p.description || ""}`.toLowerCase().includes(termo)) {
+                return false;
+            }
+            return true;
+        });
+    }, [produtos, busca, filtro]);
+
+    const limparFiltros = () => {
+        setBusca("");
+        setFiltro("todos");
+    };
+
+    const chip = (valor, rotulo) => (
+        <button
+            key={valor}
+            type="button"
+            onClick={() => setFiltro(valor)}
+            className={`rounded-full border px-4 py-2 text-xs font-semibold transition-all duration-300 sm:text-sm ${
+                filtro === valor
+                    ? "border-[#c38a3c] bg-[#c38a3c] text-white shadow-sm"
+                    : "border-[#eee5d8] bg-white text-[#765e47] hover:border-[#e2c69e] hover:text-[#a66b24]"
+            }`}
+        >
+            {rotulo}
+        </button>
+    );
 
     return (
         <main className="min-h-[70vh] bg-[#fffdf9] pb-20">
-
-            {/* CABEÇALHO */}
             <section className="relative overflow-hidden bg-gradient-to-br from-[#fff3df] via-[#ffebce] to-[#f5dfbd] px-6 py-16 text-center sm:py-20">
-
                 <div className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-white/40 blur-3xl" />
-
                 <div className="pointer-events-none absolute -bottom-24 -right-20 h-72 w-72 rounded-full bg-[#d9a85e]/15 blur-3xl" />
 
                 <div className="relative z-10 mx-auto max-w-3xl">
-
                     <span className="inline-block rounded-full border border-[#dfc49f] bg-white/60 px-5 py-2 text-xs font-bold tracking-[3px] text-[#a97836]">
                         NOSSA COLEÇÃO
                     </span>
@@ -260,79 +309,110 @@ export default function Catalogo({ idUsuario }) {
                         <span className="bg-gradient-to-r from-[#a66ac5] via-[#df7892] to-[#d6a044] bg-clip-text font-serif italic text-transparent">
                             Vita Bloom
                         </span>
-                        <br className="hidden sm:block" />
-                        {" "}de ser com{" "}
-                        <span className="text-[#c45c50]">
-                            amor ❤️
-                        </span>
+                        <br className="hidden sm:block" /> de ser com{" "}
+                        <span className="text-[#c45c50]">amor ❤️</span>
                     </h1>
 
                     <p className="mx-auto mt-5 text-sm leading-7 text-[#857362] sm:text-base">
-                        Descubra nossa coleção de produtos e encontre
-                        o cuidado ideal para valorizar sua beleza natural.
+                        Descubra nossa coleção de produtos e encontre o cuidado ideal para
+                        valorizar sua beleza natural.
                     </p>
 
                     <div className="mx-auto mt-8 h-1 w-16 rounded-full bg-[#d3a15c]" />
                 </div>
             </section>
 
-            {/* PRODUTOS */}
             <section className="mx-auto max-w-[1500px] px-6 pt-14 sm:px-10 lg:px-14">
-
-                {/* CONTADOR */}
-                <div className="mb-9 flex items-center justify-between gap-4 border-b border-[#eee5d8] pb-5">
-
+                <div className="mb-6 flex flex-col gap-4 border-b border-[#eee5d8] pb-6 sm:flex-row sm:items-end sm:justify-between">
                     <div>
                         <h2 className="text-xl font-semibold text-[#49382d] sm:text-2xl">
                             Nossos produtos
                         </h2>
-
-                        <p className="mt-1 text-sm text-[#958576]">
-                            Escolha seus favoritos.
-                        </p>
+                        <p className="mt-1 text-sm text-[#958576]">Escolha seus favoritos.</p>
                     </div>
 
-                    <span className="shrink-0 rounded-full bg-[#f8eddf] px-4 py-2 text-xs font-semibold text-[#a97836] sm:text-sm">
-                        {produtos.length}{" "}
-                        {produtos.length === 1 ? "produto" : "produtos"}
-                    </span>
+                    <div className="flex items-center gap-3">
+                        <div className="relative w-full sm:w-72">
+                            <Search
+                                size={17}
+                                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#b99a70]"
+                            />
+                            <input
+                                type="search"
+                                value={busca}
+                                onChange={(e) => setBusca(e.target.value)}
+                                placeholder="Buscar produto"
+                                aria-label="Buscar produto"
+                                className="w-full rounded-xl border border-[#e8d3b2] bg-white py-2.5 pl-11 pr-4 text-sm text-[#594332] outline-none transition placeholder:text-[#b99a70] focus:border-[#c38a3c] focus:ring-4 focus:ring-[#c38a3c]/20"
+                            />
+                        </div>
+
+                        <span className="shrink-0 rounded-full bg-[#f8eddf] px-4 py-2 text-xs font-semibold text-[#a97836] sm:text-sm">
+                            {filtrados.length} {filtrados.length === 1 ? "produto" : "produtos"}
+                        </span>
+                    </div>
                 </div>
 
-                {/* GRID */}
-                {produtos.length > 0 ? (
+                {produtos.length > 0 && (
+                    <div className="mb-9 flex flex-wrap gap-2">
+                        {chip("todos", "Todos")}
+                        {chip("ofertas", "Ofertas")}
+                        {categorias.map((c) => chip(c, c))}
+                    </div>
+                )}
+
+                {carregando && produtos.length === 0 ? (
                     <div className="grid grid-cols-1 items-stretch gap-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-
-                        {produtos.map((produto) => (
-                            <Produto
-                                key={produto.id}
-                                idUsuario={idUsuario || userInfos}
-                                nome={produto.nomeProduto}
-                                valor={produto.valorProduto}
-                                descricao={produto.descricaoProduto}
-                                imagem={imagensProdutos[produto.idProduto]}
-                                idProduto={produto.idProduto}
-                            />
+                        {Array.from({ length: 8 }).map((_, i) => (
+                            <ProdutoCarregando key={i} />
                         ))}
-
+                    </div>
+                ) : erro && produtos.length === 0 ? (
+                    <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#e6d5bc] bg-[#fffaf3] px-6 text-center">
+                        <span className="text-5xl text-[#c99b5b]">✿</span>
+                        <h3 className="mt-5 text-xl font-semibold text-[#574638]">
+                            Não conseguimos carregar os produtos
+                        </h3>
+                        <p className="mt-2 text-sm text-[#958576]">
+                            Verifique sua conexão e tente novamente.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={carregar}
+                            className="mt-6 rounded-xl bg-[#c38a3c] px-6 py-3 text-sm font-bold text-white shadow-md transition hover:bg-[#a66b24]"
+                        >
+                            Tentar novamente
+                        </button>
+                    </div>
+                ) : filtrados.length > 0 ? (
+                    <div className="grid grid-cols-1 items-stretch gap-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        {filtrados.map((produto) => (
+                            <Produto key={produto.id} produto={produto} />
+                        ))}
                     </div>
                 ) : (
                     <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#e6d5bc] bg-[#fffaf3] px-6 text-center">
-
-                        <span className="text-5xl text-[#c99b5b]">
-                            ✿
-                        </span>
-
+                        <span className="text-5xl text-[#c99b5b]">✿</span>
                         <h3 className="mt-5 text-xl font-semibold text-[#574638]">
                             Nenhum produto encontrado
                         </h3>
-
                         <p className="mt-2 text-sm text-[#958576]">
-                            Não há produtos disponíveis no momento.
+                            {produtos.length === 0
+                                ? "Não há produtos disponíveis no momento."
+                                : "Nenhum produto combina com a sua busca."}
                         </p>
+                        {produtos.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={limparFiltros}
+                                className="mt-6 rounded-xl border border-[#e8d3b2] bg-white px-6 py-3 text-sm font-semibold text-[#a66b24] transition hover:bg-[#fffdf8]"
+                            >
+                                Limpar filtros
+                            </button>
+                        )}
                     </div>
                 )}
             </section>
-
         </main>
     );
 }

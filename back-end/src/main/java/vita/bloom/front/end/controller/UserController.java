@@ -22,14 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import vita.bloom.front.end.model.Role;
 import vita.bloom.front.end.model.User;
 import vita.bloom.front.end.repository.UserRepository;
 import vita.bloom.front.end.security.JwtService;
 
-/**
- * Usuários. As permissões de cada rota (público, próprio usuário ou admin)
- * ficam no WebSecurityConfig. O CORS também é configurado lá.
- */
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
@@ -103,6 +100,7 @@ public class UserController {
         }
 
         user.setId(null);
+        user.setRole(Role.CUSTOMER);
         user.setPassword(passwordEncoder.encode(user.getPassword()));
 
         User savedUser = userRepository.save(user);
